@@ -714,7 +714,7 @@
    e: [英文（___ が空欄）, 答え, 日本語訳] / w: "単語=意味, ..." */
 const BANK = { 2:{ units:[null,null,null,null,null,
  {t:"Unit 6 How Can We Make a Good Presentation?", g:"比較級・最上級・as 〜 as",
-  w:"tall=高い, fast=速い, big=大きい, small=小さい, long=長い, short=短い, strong=強い, kind=やさしい, interesting=おもしろい, difficult=難しい, easy=やさしい（易しい）, popular=人気がある, famous=有名な, hot=暑い, cold=寒い, young=若い, old=古い, busy=忙しい, happy=幸せな, beautiful=美しい, heavy=重い, cheap=安い, expensive=値段が高い, new=新しい, good=よい, bad=悪い, far=遠い, presentation=発表, low=低い, early=早い",
+  w:"tall=高い, fast=速い, big=大きい, small=小さい, long=長い, short=短い, strong=強い, kind=やさしい, interesting=おもしろい, difficult=難しい, easy=簡単な, popular=人気がある, famous=有名な, hot=暑い, cold=寒い, young=若い, old=古い, busy=忙しい, happy=幸せな, beautiful=美しい, heavy=重い, cheap=安い, expensive=値段が高い, new=新しい, good=よい, bad=悪い, far=遠い, presentation=発表, low=低い, early=早い",
   e:[["Mt. Fuji is ___ than Mt. Takao.","higher","富士山は高尾山より高いです。"],["The Shinano is the ___ river in Japan.","longest","信濃川は日本で一番長い川です。"],["August is ___ than April in my town.","hotter","わたしの町では8月は4月より暑いです。"],["Ken runs ___ than his brother.","faster","ケンは弟より速く走ります。"],["This book is more ___ than that one.","interesting","この本はあの本よりおもしろいです。"],
      ["English is as ___ as math for me.","difficult","わたしにとって英語は数学と同じくらい難しいです。"],["She is as ___ as her sister.","tall","彼女は姉と同じくらい背が高いです。"],["Today is the ___ day of the year.","coldest","今日は一年で一番寒い日です。"],["This is the most ___ place in the park.","beautiful","ここは公園で一番美しい場所です。"],["My bag is ___ than yours.","bigger","わたしのかばんはあなたのかばんより大きいです。"],
      ["He is the ___ player on the team.","strongest","彼はチームで一番強い選手です。"],["Winter is not as ___ as summer.","hot","冬は夏ほど暑くありません。"],["This test is ___ than the last one.","easier","このテストは前のテストより易しいです。"],["Of the three boys, Tom is the ___.","youngest","3人の少年の中で、トムが一番若いです。"],["This bag is ___ than that one.","heavier","このかばんはあのかばんより重いです。"],
@@ -1345,12 +1345,18 @@ function setupTypingInput(inp, q, slotsEl){
     }
   });
 }
+/* 意味が近くて選択肢に並ぶと紛らわしい単語の組み合わせ（kind=やさしい / easy=簡単な） */
+const CONFUSING_WORD_PAIRS = [["kind","easy"]];
+function isConfusingPair(a, b){
+  return CONFUSING_WORD_PAIRS.some(([x,y]) => (a===x && b===y) || (a===y && b===x));
+}
 /* 4択の誤答が範囲内の単語だけでは足りないときは、
    誤答候補だけを教科書バンクの単語から補う。出題される問題そのものは範囲内だけに保つ。 */
 function supplementWordDistractors(w, others, field){
-  /* 選択肢も選択範囲の中だけから作る（範囲外の単語を混ぜない） */
+  /* 選択肢も選択範囲の中だけから作る（範囲外の単語を混ぜない）。
+     正解と重複する選択肢と、意味が近くて紛らわしい単語（kind/easyなど）ははずれに入れない。 */
   const seen=new Set(), out=[];
-  others.forEach(o=>{ const k=norm(o[field]); if(o[field] && k!==norm(w[field]) && !seen.has(k)){ seen.add(k); out.push(o); } });
+  others.forEach(o=>{ const k=norm(o[field]); if(o[field] && k!==norm(w[field]) && !isConfusingPair(w.en, o.en) && !seen.has(k)){ seen.add(k); out.push(o); } });
   return out.slice(0,3);
 }
 function makeQuestion(kind, units){
@@ -1376,7 +1382,7 @@ function makeQuestion(kind, units){
       else hint = 'ヒントなしで挑戦！';
       return {kind, itemKey:"w"+wi, render:"typing", src:w._src||"", prompt:'<div class="qText">「'+esc(w.ja)+'」を英語で書こう</div><div class="qJa">'+hint+'</div>', answer:w.en, altAnswers:w.alt||[], display:w.en+" ＝ "+w.ja, speak:w.en};
     }
-    let others = shuffle(words.filter((_,i)=>i!==wi)).slice(0,3);
+    let others = shuffle(words.filter((_,i)=>i!==wi)); /* 紛らわしい組み合わせを除いても4択になるよう候補は全件渡す */
     if(Math.random()<0.5){
       others = supplementWordDistractors(w, others, "ja");
       const ch = shuffle([w.ja, ...others.map(o=>o.ja)]);
